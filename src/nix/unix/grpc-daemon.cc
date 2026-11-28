@@ -10,7 +10,7 @@
 #include "nix/store/derived-path.hh"
 #include "nix/store/outputs-spec.hh"
 #include "nix/util/error.hh"
-#include "nix/util/finally.hh"
+#include "nix/util/logging.hh"
 
 #include "nix_daemon.grpc.pb.h"
 
@@ -31,7 +31,7 @@ grpc::Status invalidArgument(const std::exception & error)
     return {grpc::StatusCode::INVALID_ARGUMENT, error.what()};
 }
 
-std::optional<BuildMode> toBuildMode(daemon::v1::BuildMode mode)
+std::optional<nix::BuildMode> toBuildMode(daemon::v1::BuildMode mode)
 {
     switch (mode) {
     case daemon::v1::BUILD_MODE_NORMAL:
@@ -349,50 +349,5 @@ void runGrpcDaemon(ref<StoreConfig> storeConfig, const std::filesystem::path & s
     printInfo("Nix gRPC Store endpoint listening on %s (socket mode 0600)", socketPath.string());
     server->Wait();
 }
-
-struct CmdGrpcDaemon : StoreConfigCommand
-{
-    std::filesystem::path socketPath = "/nix/var/nix/grpc.sock";
-
-    CmdGrpcDaemon()
-    {
-        addFlag({
-            .longName = "socket-path",
-            .description = "Path to the private UNIX-domain gRPC socket.",
-            .labels = {"path"},
-            .handler = {[&](std::filesystem::path path) { socketPath = std::move(path); }},
-        });
-    }
-
-    std::string description() override
-    {
-        return "run the experimental gRPC Store API endpoint";
-    }
-
-    Category category() override
-    {
-        return catUtility;
-    }
-
-    std::string doc() override
-    {
-        return R"(
-          Start a local gRPC endpoint exposing Nix Store operations to
-          independent frontends. The endpoint accepts Nix derivations serialized
-          as ATerm and native Nix derived paths; it does not accept BuildKit LLB.
-
-          The UNIX socket is created with mode 0600. This initial implementation
-          is intentionally local and owner-only; it does not yet share the
-          nix-daemon allowed-users/trusted-users policy.
-        )";
-    }
-
-    void run(ref<StoreConfig> storeConfig) override
-    {
-        runGrpcDaemon(std::move(storeConfig), socketPath);
-    }
-};
-
-static auto rCmdGrpcDaemon = registerCommand2<CmdGrpcDaemon>({"grpc-daemon"});
 
 } // namespace nix

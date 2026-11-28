@@ -95,19 +95,24 @@ if grpc_cpp.found() and protobuf_cpp.found() and protoc.found() and grpc_cpp_plu
     ],
     command : [
       protoc,
-      '--proto_path=' + meson.current_source_dir() / 'proto',
+      '--proto_path=' + (meson.current_source_dir() / 'proto'),
       '--cpp_out=@OUTDIR@',
       '--grpc_out=@OUTDIR@',
       '--plugin=protoc-gen-grpc=' + grpc_cpp_plugin.full_path(),
       '@INPUT@',
     ],
   )
-  grpc_sources += [ grpc_proto, files('unix/grpc-daemon.cc') ]
+  grpc_sources += [ grpc_proto ]
+  grpc_sources += files('unix/grpc-daemon.cc')
   deps_grpc += [ grpc_cpp, protobuf_cpp ]
 else
   message('Nix gRPC Store API disabled: grpc++, protobuf, protoc and grpc_cpp_plugin are required')
   grpc_sources += files('unix/grpc-daemon-stub.cc')
 endif
+
+// The command exists even when the optional gRPC runtime is unavailable;
+// in that configuration the stub reports the missing build dependencies.
+grpc_sources += files('unix/grpc-daemon-command.cc')
 
 nix_sources = [ config_priv_h ] + files(
   'add-to-store.cc',
