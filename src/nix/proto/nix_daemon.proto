@@ -1,0 +1,138 @@
+syntax = "proto3";
+
+package nix.daemon.v1;
+
+option cc_enable_arenas = true;
+option go_package = "github.com/ep0ll/nix/api/nixdaemon/v1;nixdaemonv1";
+
+// The gRPC surface is deliberately a Store facade: frontends submit Nix
+// derivations (ATerm) or native DerivedPath expressions; the daemon delegates
+// realization, substitution, scheduling, sandboxing and caching to libstore.
+service NixDaemon {
+  rpc Info(InfoRequest) returns (InfoResponse);
+  rpc WriteDerivation(WriteDerivationRequest) returns (WriteDerivationResponse);
+  rpc ReadDerivation(ReadDerivationRequest) returns (ReadDerivationResponse);
+  rpc Solve(SolveRequest) returns (SolveResponse);
+  rpc Build(BuildRequest) returns (BuildResponse);
+  rpc IsValidPath(IsValidPathRequest) returns (IsValidPathResponse);
+  rpc QueryPathInfo(QueryPathInfoRequest) returns (QueryPathInfoResponse);
+  rpc QueryMissing(QueryMissingRequest) returns (QueryMissingResponse);
+  rpc EnsurePath(EnsurePathRequest) returns (EnsurePathResponse);
+  rpc AddTempRoot(AddTempRootRequest) returns (AddTempRootResponse);
+  rpc FetchInput(FetchInputRequest) returns (FetchInputResponse);
+}
+
+message InfoRequest {}
+message InfoResponse {
+  string daemon_version = 1;
+  string store_dir = 2;
+  string store_uri = 3;
+  repeated string capabilities = 4;
+}
+
+message Derivation {
+  // Name without the ".drv" suffix, as expected by libstore's ATerm parser.
+  string name = 1;
+  // Canonical Nix derivation serialization (ATerm), not a BuildKit LLB graph.
+  bytes aterm = 2;
+  // Nix output selector: "*", "out", or a comma-separated list. Empty means "*".
+  string outputs = 3;
+}
+
+message WriteDerivationRequest {
+  string name = 1;
+  bytes aterm = 2;
+}
+message WriteDerivationResponse {
+  string derivation_path = 1;
+}
+
+message ReadDerivationRequest {
+  string derivation_path = 1;
+}
+message ReadDerivationResponse {
+  string name = 1;
+  bytes aterm = 2;
+}
+
+enum BuildMode {
+  BUILD_MODE_NORMAL = 0;
+  BUILD_MODE_REPAIR = 1;
+  BUILD_MODE_CHECK = 2;
+}
+
+message SolveRequest {
+  repeated Derivation derivations = 1;
+  // Existing Nix derived paths, e.g. /nix/store/<hash>-foo.drv^out.
+  repeated string derived_paths = 2;
+  BuildMode build_mode = 3;
+}
+message SolveResponse {
+  repeated string derivation_paths = 1;
+  repeated BuildResult results = 2;
+}
+
+message BuildRequest {
+  repeated string derived_paths = 1;
+  BuildMode build_mode = 2;
+}
+message BuildResponse {
+  repeated BuildResult results = 1;
+}
+
+message BuildResult {
+  string derived_path = 1;
+  bool success = 2;
+  // Nix BuildResult success status (Built/Substituted/AlreadyValid/etc.).
+  int32 success_status = 3;
+  // Nix BuildError status for failures.
+  int32 failure_status = 4;
+  string failure_message = 5;
+  repeated BuiltOutput outputs = 6;
+  uint32 times_built = 7;
+  int64 start_time_unix = 8;
+  int64 stop_time_unix = 9;
+}
+message BuiltOutput {
+  string name = 1;
+  string path = 2;
+}
+
+message IsValidPathRequest { string store_path = 1; }
+message IsValidPathResponse { bool valid = 1; }
+
+message QueryPathInfoRequest { string store_path = 1; }
+message QueryPathInfoResponse {
+  bool valid = 1;
+  string store_path = 2;
+  string deriver = 3;
+  string nar_hash = 4;
+  uint64 nar_size = 5;
+  repeated string references = 6;
+  repeated string signatures = 7;
+}
+
+message QueryMissingRequest { repeated string derived_paths = 1; }
+message QueryMissingResponse {
+  repeated string will_build = 1;
+  repeated string will_substitute = 2;
+  repeated string unknown = 3;
+  uint64 download_size = 4;
+  uint64 nar_size = 5;
+}
+
+message EnsurePathRequest { string store_path = 1; }
+message EnsurePathResponse {}
+message AddTempRootRequest { string store_path = 1; }
+message AddTempRootResponse {}
+
+// Fetcher operations are exposed separately from derivation realization so
+// expression and flake frontends can reuse Nix's registered fetcher schemes.
+message FetchInputRequest {
+  string url = 1;
+}
+message FetchInputResponse {
+  string store_path = 1;
+  string locked_url = 2;
+  string locked_attrs_json = 3;
+}

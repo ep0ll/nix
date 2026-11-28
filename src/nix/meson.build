@@ -74,6 +74,41 @@ config_priv_h = configure_file(
 subdir('nix-meson-build-support/common')
 subdir('nix-meson-build-support/generate-header')
 
+// The gRPC Store API is optional so the default Nix build does not gain a
+// hard dependency on protobuf or gRPC.
+grpc_sources = []
+deps_grpc = []
+grpc_cpp = dependency('grpc++', required : false)
+protobuf_cpp = dependency('protobuf', required : false)
+protoc = find_program('protoc', required : false)
+grpc_cpp_plugin = find_program('grpc_cpp_plugin', required : false)
+
+if grpc_cpp.found() and protobuf_cpp.found() and protoc.found() and grpc_cpp_plugin.found()
+  grpc_proto = custom_target(
+    'nix-daemon-grpc-proto',
+    input : 'proto/nix_daemon.proto',
+    output : [
+      'nix_daemon.pb.cc',
+      'nix_daemon.pb.h',
+      'nix_daemon.grpc.pb.cc',
+      'nix_daemon.grpc.pb.h',
+    ],
+    command : [
+      protoc,
+      '--proto_path=' + meson.current_source_dir() / 'proto',
+      '--cpp_out=@OUTDIR@',
+      '--grpc_out=@OUTDIR@',
+      '--plugin=protoc-gen-grpc=' + grpc_cpp_plugin.full_path(),
+      '@INPUT@',
+    ],
+  )
+  grpc_sources += [ grpc_proto, files('unix/grpc-daemon.cc') ]
+  deps_grpc += [ grpc_cpp, protobuf_cpp ]
+else
+  message('Nix gRPC Store API disabled: grpc++, protobuf, protoc and grpc_cpp_plugin are required')
+  grpc_sources += files('unix/grpc-daemon-stub.cc')
+endif
+
 nix_sources = [ config_priv_h ] + files(
   'add-to-store.cc',
   'app.cc',
@@ -131,6 +166,7 @@ if host_machine.system() != 'windows'
     'unix/daemon.cc',
     'unix/store-roots-daemon.cc',
   )
+  nix_sources += grpc_sources
 endif
 
 nix_sources += [
@@ -201,7 +237,7 @@ include_dirs = [ include_directories('.') ]
 this_exe = executable(
   meson.project_name(),
   sources,
-  dependencies : deps_private_subproject + deps_private + deps_other + deps_plugin_c_apis,
+  dependencies : deps_private_subproject + deps_private + deps_other + deps_plugin_c_apis + deps_grpc,
   include_directories : include_dirs,
   link_args : linker_export_flags,
   export_dynamic : get_option('plugin-c-api'),
