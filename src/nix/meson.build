@@ -96,8 +96,8 @@ if grpc_cpp.found() and protobuf_cpp.found() and protoc.found() and grpc_cpp_plu
     command : [
       protoc,
       '--proto_path=' + (meson.current_source_dir() / 'proto'),
-      '--cpp_out=@OUTDIR@',
-      '--grpc_out=@OUTDIR@',
+      '--cpp_out=' + meson.current_build_dir(),
+      '--grpc_out=' + meson.current_build_dir(),
       '--plugin=protoc-gen-grpc=' + grpc_cpp_plugin.full_path(),
       '@INPUT@',
     ],

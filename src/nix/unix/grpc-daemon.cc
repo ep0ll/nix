@@ -113,7 +113,7 @@ public:
     {
         response->set_daemon_version("nix-grpc-store-api/0.1");
         response->set_store_dir(store->storeDir);
-        response->set_store_uri(store->config.getReference().render());
+        response->set_store_uri(store->config.getHumanReadableURI());
         response->add_capabilities("aterm-derivations");
         response->add_capabilities("derived-paths");
         response->add_capabilities("build-results");
