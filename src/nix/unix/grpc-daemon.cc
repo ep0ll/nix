@@ -18,6 +18,9 @@
 
 #include <filesystem>
 #include <memory>
+#include <optional>
+#include <string>
+#include <vector>
 #include <sys/stat.h>
 #include <unistd.h>
 

@@ -74,8 +74,8 @@ config_priv_h = configure_file(
 subdir('nix-meson-build-support/common')
 subdir('nix-meson-build-support/generate-header')
 
-// The gRPC Store API is optional so the default Nix build does not gain a
-// hard dependency on protobuf or gRPC.
+# The gRPC Store API is optional so the default Nix build does not gain a
+# hard dependency on protobuf or gRPC.
 grpc_sources = []
 deps_grpc = []
 grpc_cpp = dependency('grpc++', required : false)
@@ -110,8 +110,8 @@ else
   grpc_sources += files('unix/grpc-daemon-stub.cc')
 endif
 
-// The command exists even when the optional gRPC runtime is unavailable;
-// in that configuration the stub reports the missing build dependencies.
+# The command exists even when the optional gRPC runtime is unavailable;
+# in that configuration the stub reports the missing build dependencies.
 grpc_sources += files('unix/grpc-daemon-command.cc')
 
 nix_sources = [ config_priv_h ] + files(
